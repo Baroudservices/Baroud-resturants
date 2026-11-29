@@ -18,7 +18,7 @@
       --success: #16a34a;
     }
     * { box-sizing: border-box; font-family: 'Cairo', sans-serif; -webkit-tap-highlight-color: transparent; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 90px; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 95px; }
     header {
       background: linear-gradient(135deg, var(--primary), var(--primary-dark));
       color: #fff; padding: 14px 16px; position: sticky; top: 0; z-index: 100;
@@ -63,7 +63,8 @@
     }
     .item-info h3 { margin: 0 0 4px; font-size: 15px; font-weight: 800; }
     .item-info p { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
-    .item-price { font-weight: 800; color: var(--primary); font-size: 15px; }
+    .item-price-lbp { font-weight: 800; color: var(--primary); font-size: 16px; }
+    .item-price-usd { font-size: 11px; color: var(--muted); font-weight: 600; }
     .qty-controls { display: flex; align-items: center; gap: 8px; }
     .btn-qty {
       width: 32px; height: 32px; border-radius: 8px; border: none; background: var(--primary);
@@ -72,7 +73,7 @@
     .btn-qty.minus { background: #e5e7eb; color: var(--text); }
     .cart-bar {
       position: fixed; bottom: 12px; left: 12px; right: 12px; max-width: 576px; margin: 0 auto;
-      background: var(--primary); color: #fff; padding: 14px 18px; border-radius: 14px;
+      background: var(--primary); color: #fff; padding: 12px 16px; border-radius: 14px;
       display: flex; justify-content: space-between; align-items: center;
       box-shadow: 0 6px 20px rgba(217,56,30,0.35); cursor: pointer; z-index: 99;
     }
@@ -100,7 +101,6 @@
     .tab-btn.active { background: var(--text); color: #fff; }
     .hidden { display: none !important; }
     .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
     .badge { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
   </style>
 </head>
@@ -137,7 +137,10 @@
     <strong id="cartCount">0 أصناف</strong>
     <span style="font-size:12px; opacity:0.9; display:block;">اضغط لإتمام الطلب</span>
   </div>
-  <div style="font-size:17px; font-weight:800;" id="cartTotal">$0.00</div>
+  <div style="text-align:left;">
+    <div style="font-size:17px; font-weight:800;" id="cartTotalLBP">0 ل.ل.</div>
+    <div style="font-size:11px; opacity:0.85;" id="cartTotalUSD">$0.00</div>
+  </div>
 </div>
 
 <!-- نافذة السلة وإتمام الطلب -->
@@ -211,7 +214,7 @@
       <label>الوصف (اختياري)</label>
       <input type="text" id="newProdDesc" placeholder="مكونات الصنف...">
       
-      <label style="color:var(--primary);margin-top:6px;">سعر الصنف بكل فرع (اتركه فارغ إذا غير متوفر بالفرع):</label>
+      <label style="color:var(--primary);margin-top:6px;">سعر الصنف بالدولار بكل فرع (اتركه فارغ إذا غير متوفر):</label>
       <div id="branchPricesInputs"></div>
       <button class="btn-primary" onclick="createProductWithPrices()">حفظ الصنف بالمنيو</button>
     </div>
@@ -241,6 +244,16 @@
   let selectedCategory = 'الكل';
   let cart = [];
 
+  function getRate(branch = currentBranch) {
+    return Number(branch?.exchange_rate) || 89500;
+  }
+
+  function toLBP(usdAmount, branch = currentBranch) {
+    const raw = Number(usdAmount) * getRate(branch);
+    const rounded = Math.round(raw / 1000) * 1000;
+    return rounded.toLocaleString('en-US') + ' ل.ل.';
+  }
+
   async function init() {
     const { data, error } = await db.from('branches').select('*').order('id');
     if (error) {
@@ -262,7 +275,8 @@
     const badge = document.getElementById('branchStatusBadge');
     badge.textContent = currentBranch.is_open ? 'مفتوح الآن' : 'مغلق حالياً';
     badge.className = 'branch-status ' + (currentBranch.is_open ? 'status-open' : 'status-closed');
-    document.getElementById('branchMeta').textContent = `كلفة التوصيل لهذا الفرع: $${Number(currentBranch.delivery_fee).toFixed(2)}`;
+    const delLBP = toLBP(currentBranch.delivery_fee);
+    document.getElementById('branchMeta').textContent = `كلفة التوصيل: ${delLBP} ($${Number(currentBranch.delivery_fee).toFixed(2)})`;
   }
 
   async function onBranchChange() {
@@ -332,7 +346,8 @@
           <div class="item-info">
             <h3>${p.name}</h3>
             ${p.description ? `<p>${p.description}</p>` : ''}
-            <div class="item-price">$${Number(item.price).toFixed(2)}</div>
+            <div class="item-price-lbp">${toLBP(item.price)}</div>
+            <div class="item-price-usd">$${Number(item.price).toFixed(2)}</div>
           </div>
           <div class="qty-controls">
             ${qty > 0 ? `<button class="btn-qty minus" onclick="updateQty(${p.id}, -1)">-</button><strong>${qty}</strong>` : ''}
@@ -376,7 +391,8 @@
     } else {
       bar.classList.remove('hidden');
       document.getElementById('cartCount').textContent = `${totalQty} أصناف (${currentBranch.name})`;
-      document.getElementById('cartTotal').textContent = `$${subTotal.toFixed(2)}`;
+      document.getElementById('cartTotalLBP').textContent = toLBP(subTotal);
+      document.getElementById('cartTotalUSD').textContent = `$${subTotal.toFixed(2)}`;
     }
   }
 
@@ -394,7 +410,10 @@
     container.innerHTML = cart.map(item => `
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
         <div><strong>${item.name}</strong> × ${item.qty}</div>
-        <div>$${(item.price * item.qty).toFixed(2)}</div>
+        <div style="text-align:left;">
+          <strong style="color:var(--primary);">${toLBP(item.price * item.qty)}</strong>
+          <div style="font-size:11px;color:#666;">$${(item.price * item.qty).toFixed(2)}</div>
+        </div>
       </div>
     `).join('');
 
@@ -407,9 +426,11 @@
 
     document.getElementById('summaryBox').innerHTML = `
       <div>الفرع: <strong>${currentBranch.name}</strong></div>
-      <div>المجموع الفرعي: $${subTotal.toFixed(2)}</div>
-      <div>التوصيل: $${delFee.toFixed(2)}</div>
-      <div style="font-size:16px;font-weight:800;color:var(--primary);margin-top:4px;">الإجمالي النهائي: $${grandTotal.toFixed(2)}</div>
+      <div>المجموع الفرعي: <strong>${toLBP(subTotal)}</strong> ($${subTotal.toFixed(2)})</div>
+      <div>التوصيل: <strong>${toLBP(delFee)}</strong> ($${delFee.toFixed(2)})</div>
+      <div style="font-size:16px;font-weight:800;color:var(--primary);margin-top:6px;border-top:1px dashed #ccc;padding-top:6px;">
+        الإجمالي النهائي: ${toLBP(grandTotal)} ($${grandTotal.toFixed(2)})
+      </div>
     `;
   }
 
@@ -446,9 +467,8 @@
 
     if (error) return alert('خطأ أثناء حفظ الطلب: ' + error.message);
 
-    // تجهيز رسالة واتساب للفرع
-    const itemsText = cart.map(i => `- ${i.name} (${i.qty}) = $${(i.price * i.qty).toFixed(2)}`).join('\n');
-    const msg = `*طلب جديد - ${currentBranch.name}*\n👤 الاسم: ${name}\n📞 الهاتف: ${phone}\n🚚 النوع: ${type === 'delivery' ? 'توصيل' : 'استلام من الفرع'}\n${type === 'delivery' ? '📍 العنوان: ' + address + '\n' : ''}${notes ? '📝 ملاحظات: ' + notes + '\n' : ''}\n*الطلبات:*\n${itemsText}\n\n💰 *الإجمالي: $${grandTotal.toFixed(2)}*`;
+    const itemsText = cart.map(i => `- ${i.name} (${i.qty}) = ${toLBP(i.price * i.qty)} ($${(i.price * i.qty).toFixed(2)})`).join('\n');
+    const msg = `*طلب جديد - ${currentBranch.name}*\n👤 الاسم: ${name}\n📞 الهاتف: ${phone}\n🚚 النوع: ${type === 'delivery' ? 'توصيل' : 'استلام من الفرع'}\n${type === 'delivery' ? '📍 العنوان: ' + address + '\n' : ''}${notes ? '📝 ملاحظات: ' + notes + '\n' : ''}\n*الطلبات:*\n${itemsText}\n\n💰 *الإجمالي: ${toLBP(grandTotal)}* ($${grandTotal.toFixed(2)})`;
 
     cart = [];
     renderMenu();
@@ -520,6 +540,7 @@
 
   async function loadAdminBranchMenu() {
     const bId = Number(document.getElementById('adminBranchFilter').value);
+    const targetBranch = branches.find(b => b.id === bId);
     const { data } = await db.from('branch_menu').select('id, price, is_available, products(name)').eq('branch_id', bId);
     const list = document.getElementById('adminBranchMenuList');
     if (!data || data.length === 0) {
@@ -528,8 +549,11 @@
     }
     list.innerHTML = data.map(row => `
       <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #eee;gap:6px;">
-        <span style="flex:1;font-size:13px;font-weight:700;">${row.products.name}</span>
-        <input type="number" step="0.01" value="${row.price}" id="edit_p_${row.id}" style="width:75px;margin:0;padding:6px;">
+        <div style="flex:1;">
+          <div style="font-size:13px;font-weight:700;">${row.products.name}</div>
+          <div style="font-size:11px;color:var(--primary);">${toLBP(row.price, targetBranch)}</div>
+        </div>
+        <input type="number" step="0.01" value="${row.price}" id="edit_p_${row.id}" style="width:70px;margin:0;padding:6px;">
         <button onclick="saveMenuRow(${row.id}, ${row.is_available})" style="padding:6px 8px;border-radius:6px;border:none;background:#2563eb;color:#fff;font-size:11px;">حفظ</button>
         <button onclick="toggleMenuAvail(${row.id}, ${!row.is_available})" style="padding:6px 8px;border-radius:6px;border:none;background:${row.is_available ? '#16a34a' : '#dc2626'};color:#fff;font-size:11px;">
           ${row.is_available ? 'متوفر' : 'موقوف'}
@@ -542,6 +566,7 @@
     const newPrice = Number(document.getElementById(`edit_p_${id}`).value);
     await db.from('branch_menu').update({ price: newPrice }).eq('id', id);
     alert('تم تحديث السعر');
+    loadAdminBranchMenu();
     await loadBranchMenu(currentBranch.id);
   }
 
@@ -566,6 +591,8 @@
             <input type="number" step="0.01" id="b_fee_${b.id}" value="${b.delivery_fee}">
           </div>
         </div>
+        <label>سعر صرف الدولار (ل.ل.)</label>
+        <input type="number" id="b_rate_${b.id}" value="${b.exchange_rate || 89500}">
         <div style="display:flex;gap:8px;">
           <button class="btn-primary" onclick="updateBranchInfo(${b.id}, ${b.is_open})">حفظ التعديلات</button>
           <button onclick="updateBranchInfo(${b.id}, ${!b.is_open})" style="padding:10px;border-radius:10px;border:none;background:${b.is_open ? '#dc2626' : '#16a34a'};color:#fff;font-weight:700;">
@@ -580,14 +607,15 @@
     const name = document.getElementById(`b_name_${id}`).value;
     const whatsapp_number = document.getElementById(`b_wa_${id}`).value;
     const delivery_fee = Number(document.getElementById(`b_fee_${id}`).value);
-    await db.from('branches').update({ name, whatsapp_number, delivery_fee, is_open: isOpenState }).eq('id', id);
-    alert('تم تحديث بيانات الفرع');
+    const exchange_rate = Number(document.getElementById(`b_rate_${id}`).value) || 89500;
+    await db.from('branches').update({ name, whatsapp_number, delivery_fee, exchange_rate, is_open: isOpenState }).eq('id', id);
+    alert('تم تحديث بيانات الفرع وسعر الصرف');
     await init();
     loadAdminBranches();
   }
 
   async function loadAdminOrders() {
-    const { data } = await db.from('orders').select('*, branches(name)').order('created_at', { ascending: false }).limit(20);
+    const { data } = await db.from('orders').select('*, branches(name, exchange_rate)').order('created_at', { ascending: false }).limit(20);
     const list = document.getElementById('adminOrdersList');
     if (!data || data.length === 0) {
       list.innerHTML = '<p style="color:#666;">لا توجد طلبات واردة بعد.</p>';
@@ -601,9 +629,9 @@
         </div>
         <div style="color:#555;margin:4px 0;">${o.address || ''}</div>
         <div style="background:#f9fafb;padding:6px;border-radius:6px;margin:6px 0;">
-          ${(o.items || []).map(i => `<div>• ${i.name} × ${i.qty} ($${(i.price*i.qty).toFixed(2)})</div>`).join('')}
+          ${(o.items || []).map(i => `<div>• ${i.name} × ${i.qty} (${toLBP(i.price*i.qty, o.branches)})</div>`).join('')}
         </div>
-        <strong>الإجمالي: $${Number(o.total_price).toFixed(2)}</strong>
+        <strong>الإجمالي: ${toLBP(o.total_price, o.branches)} ($${Number(o.total_price).toFixed(2)})</strong>
       </div>
     `).join('');
   }
