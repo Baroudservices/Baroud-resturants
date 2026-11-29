@@ -224,7 +224,6 @@
   const SUPABASE_KEY = 'sb_publishable_mQSqCvNfdN2548VwCx7d8Q_AdNLqI2H';
   const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
-  // سعر الصرف الافتراضي (ل.ل. لكل 1$)
   const DEFAULT_RATE = 89500;
 
   let branches = [];
@@ -233,19 +232,14 @@
   let selectedCategory = 'الكل';
   let cart = [];
 
-  // يحوّل القيمة المخزنة إلى ليرة لبنانية:
-  // إذا كان الرقم أقل من 1000 يعتبر بالدولار ويُضرب بسعر الصرف، وإذا كان 1000 أو أكثر يعتبر باللبناني مباشرة
-  function formatLBP(amount, rate = DEFAULT_RATE) {
-    const num = Number(amount) || 0;
-    const r = Number(rate) || DEFAULT_RATE;
-    const lbp = num > 0 && num < 1000 ? Math.round((num * r) / 1000) * 1000 : Math.round(num);
-    return lbp.toLocaleString('en-US') + ' ل.ل.';
-  }
-
   function calcLBPNumber(amount, rate = DEFAULT_RATE) {
     const num = Number(amount) || 0;
     const r = Number(rate) || DEFAULT_RATE;
     return num > 0 && num < 1000 ? Math.round((num * r) / 1000) * 1000 : Math.round(num);
+  }
+
+  function formatLBP(amount, rate = DEFAULT_RATE) {
+    return calcLBPNumber(amount, rate).toLocaleString('en-US') + ' ل.ل.';
   }
 
   async function init() {
@@ -470,7 +464,6 @@
     }
   }
 
-  // ================= لوحة الإدارة =================
   function openAdmin() {
     const pass = prompt('أدخل رمز الإدارة (الافتراضي 1234):');
     if (pass !== '1234') return alert('رمز خاطئ');
