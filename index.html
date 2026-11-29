@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>مطعم بارود - الطلبات</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #d9381e;
+      --primary-dark: #b02812;
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --success: #16a34a;
+    }
+    * { box-sizing: border-box; font-family: 'Cairo', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 90px; }
+    header {
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: #fff; padding: 14px 16px; position: sticky; top: 0; z-index: 100;
+      display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+    }
+    header h1 { margin: 0; font-size: 19px; font-weight: 800; }
+    .admin-btn {
+      background: rgba(255,255,255,0.2); border: 1px solid rgba(255,255,255,0.4);
+      color: #fff; padding: 5px 10px; border-radius: 8px; font-size: 12px; cursor: pointer;
+    }
+    .container { max-width: 600px; margin: 0 auto; padding: 12px; }
+    .card {
+      background: var(--card); border-radius: 14px; padding: 14px;
+      margin-bottom: 12px; box-shadow: 0 2px 6px rgba(0,0,0,0.04); border: 1px solid var(--border);
+    }
+    label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 5px; color: var(--text); }
+    select, input, textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px;
+      font-size: 14px; background: #fff; margin-bottom: 10px; outline: none;
+    }
+    select:focus, input:focus { border-color: var(--primary); }
+    .branch-status {
+      display: inline-block; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 700;
+    }
+    .status-open { background: #dcfce7; color: #166534; }
+    .status-closed { background: #fee2e2; color: #991b1b; }
+    .cats {
+      display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 10px;
+      scrollbar-width: none;
+    }
+    .cats::-webkit-scrollbar { display: none; }
+    .cat-pill {
+      background: #fff; border: 1px solid var(--border); padding: 6px 14px; border-radius: 20px;
+      font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer;
+    }
+    .cat-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .item-card {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      background: #fff; padding: 12px; border-radius: 12px; margin-bottom: 10px;
+      border: 1px solid var(--border);
+    }
+    .item-info h3 { margin: 0 0 4px; font-size: 15px; font-weight: 800; }
+    .item-info p { margin: 0 0 6px; font-size: 12px; color: var(--muted); }
+    .item-price { font-weight: 800; color: var(--primary); font-size: 15px; }
+    .qty-controls { display: flex; align-items: center; gap: 8px; }
+    .btn-qty {
+      width: 32px; height: 32px; border-radius: 8px; border: none; background: var(--primary);
+      color: #fff; font-size: 18px; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .btn-qty.minus { background: #e5e7eb; color: var(--text); }
+    .cart-bar {
+      position: fixed; bottom: 12px; left: 12px; right: 12px; max-width: 576px; margin: 0 auto;
+      background: var(--primary); color: #fff; padding: 14px 18px; border-radius: 14px;
+      display: flex; justify-content: space-between; align-items: center;
+      box-shadow: 0 6px 20px rgba(217,56,30,0.35); cursor: pointer; z-index: 99;
+    }
+    .modal {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+      z-index: 200; overflow-y: auto; padding: 16px;
+    }
+    .modal-content {
+      background: #fff; max-width: 550px; margin: 20px auto; border-radius: 16px; padding: 18px;
+    }
+    .modal-header {
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 14px;
+    }
+    .btn-primary {
+      width: 100%; background: var(--primary); color: #fff; border: none; padding: 12px;
+      border-radius: 10px; font-size: 15px; font-weight: 800; cursor: pointer;
+    }
+    .btn-success { background: var(--success); }
+    .tabs { display: flex; gap: 6px; margin-bottom: 14px; }
+    .tab-btn {
+      flex: 1; padding: 8px; border: 1px solid var(--border); background: #f9fafb;
+      border-radius: 8px; font-weight: 700; font-size: 12px; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--text); color: #fff; }
+    .hidden { display: none !important; }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+    .badge { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🍽️ مطعم بارود</h1>
+  <button class="admin-btn" onclick="openAdmin()">⚙️ الإدارة</button>
+</header>
+
+<div class="container">
+  <!-- اختيار الفرع -->
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+      <label style="margin:0;">اختر الفرع الأقرب إليك:</label>
+      <span id="branchStatusBadge" class="branch-status status-open">مفتوح</span>
+    </div>
+    <select id="branchSelect" onchange="onBranchChange()"></select>
+    <div id="branchMeta" style="font-size:12px; color:var(--muted);"></div>
+  </div>
+
+  <!-- التصنيفات -->
+  <div id="categoryList" class="cats"></div>
+
+  <!-- قائمة الأصناف -->
+  <div id="menuList">
+    <p style="text-align:center; color:var(--muted);">جاري تحميل المنيو...</p>
+  </div>
+</div>
+
+<!-- شريط السلة -->
+<div id="cartBar" class="cart-bar hidden" onclick="openCart()">
+  <div>
+    <strong id="cartCount">0 أصناف</strong>
+    <span style="font-size:12px; opacity:0.9; display:block;">اضغط لإتمام الطلب</span>
+  </div>
+  <div style="font-size:17px; font-weight:800;" id="cartTotal">$0.00</div>
+</div>
+
+<!-- نافذة السلة وإتمام الطلب -->
+<div id="cartModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 style="margin:0;">🛒 سلة الطلبات</h3>
+      <button onclick="closeModal('cartModal')" style="border:none;background:none;font-size:20px;cursor:pointer;">✕</button>
+    </div>
+    <div id="cartItemsContainer"></div>
+    <hr style="border:none;border-top:1px solid var(--border);margin:12px 0;">
+    
+    <label>نوع الطلب</label>
+    <select id="orderType" onchange="updateCartSummary()">
+      <option value="delivery">توصيل (Delivery)</option>
+      <option value="pickup">استلام من الفرع (Pickup)</option>
+    </select>
+
+    <div class="row-2">
+      <div>
+        <label>الاسم الكامل</label>
+        <input type="text" id="custName" placeholder="اسمك">
+      </div>
+      <div>
+        <label>رقم الهاتف</label>
+        <input type="tel" id="custPhone" placeholder="03xxxxxx">
+      </div>
+    </div>
+
+    <div id="addressBox">
+      <label>العنوان بالتفصيل</label>
+      <input type="text" id="custAddress" placeholder="المنطقة، الشارع، البناية...">
+    </div>
+
+    <label>ملاحظات إضافية (اختياري)</label>
+    <input type="text" id="custNotes" placeholder="مثلاً: بدون مخلل، زيادة توم...">
+
+    <div id="summaryBox" style="background:#f9fafb;padding:10px;border-radius:10px;margin-bottom:12px;font-size:14px;"></div>
+
+    <button class="btn-primary btn-success" id="submitOrderBtn" onclick="submitOrder()">✅ تأكيد وإرسال الطلب</button>
+  </div>
+</div>
+
+<!-- نافذة لوحة التحكم Admin -->
+<div id="adminModal" class="modal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 style="margin:0;">⚙️ إدارة الفروع والمنيو</h3>
+      <button onclick="closeModal('adminModal')" style="border:none;background:none;font-size:20px;cursor:pointer;">✕</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchAdminTab('ordersTab', this)">📦 الطلبات</button>
+      <button class="tab-btn" onclick="switchAdminTab('addProductTab', this)">➕ إضافة صنف</button>
+      <button class="tab-btn" onclick="switchAdminTab('manageMenuTab', this)">📋 أسعار الفروع</button>
+      <button class="tab-btn" onclick="switchAdminTab('branchesTab', this)">🏪 الفروع</button>
+    </div>
+
+    <!-- 1. الطلبات -->
+    <div id="ordersTab" class="admin-section">
+      <button onclick="loadAdminOrders()" style="margin-bottom:10px;padding:6px 12px;border-radius:8px;border:1px solid #ccc;">🔄 تحديث الطلبات</button>
+      <div id="adminOrdersList"></div>
+    </div>
+
+    <!-- 2. إضافة صنف جديد وتحديد سعره لكل فرع -->
+    <div id="addProductTab" class="admin-section hidden">
+      <label>اسم الصنف</label>
+      <input type="text" id="newProdName" placeholder="مثلاً: فروج مشوي، فتة حمص...">
+      <label>التصنيف</label>
+      <input type="text" id="newProdCat" placeholder="مثلاً: فطور، مشاوي، سندويشات، مشروبات">
+      <label>الوصف (اختياري)</label>
+      <input type="text" id="newProdDesc" placeholder="مكونات الصنف...">
+      
+      <label style="color:var(--primary);margin-top:6px;">سعر الصنف بكل فرع (اتركه فارغ إذا غير متوفر بالفرع):</label>
+      <div id="branchPricesInputs"></div>
+      <button class="btn-primary" onclick="createProductWithPrices()">حفظ الصنف بالمنيو</button>
+    </div>
+
+    <!-- 3. تعديل أسعار وتوفر الأصناف حسب الفرع -->
+    <div id="manageMenuTab" class="admin-section hidden">
+      <label>اختر الفرع لتعديل أسعاره وأصنافه:</label>
+      <select id="adminBranchFilter" onchange="loadAdminBranchMenu()"></select>
+      <div id="adminBranchMenuList"></div>
+    </div>
+
+    <!-- 4. إعدادات الفروع -->
+    <div id="branchesTab" class="admin-section hidden">
+      <div id="adminBranchesList"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const SUPABASE_URL = 'https://dwqynqodszkyponicamo.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_mQSqCvNfdN2548VwCx7d8Q_AdNLqI2H';
+  const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+  let branches = [];
+  let currentBranch = null;
+  let branchMenuItems = [];
+  let selectedCategory = 'الكل';
+  let cart = [];
+
+  async function init() {
+    const { data, error } = await db.from('branches').select('*').order('id');
+    if (error) {
+      alert('خطأ بالاتصال بقاعدة البيانات: ' + error.message);
+      return;
+    }
+    branches = data || [];
+    const select = document.getElementById('branchSelect');
+    select.innerHTML = branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+    if (branches.length > 0) {
+      currentBranch = branches[0];
+      updateBranchUI();
+      await loadBranchMenu(currentBranch.id);
+    }
+  }
+
+  function updateBranchUI() {
+    if (!currentBranch) return;
+    const badge = document.getElementById('branchStatusBadge');
+    badge.textContent = currentBranch.is_open ? 'مفتوح الآن' : 'مغلق حالياً';
+    badge.className = 'branch-status ' + (currentBranch.is_open ? 'status-open' : 'status-closed');
+    document.getElementById('branchMeta').textContent = `كلفة التوصيل لهذا الفرع: $${Number(currentBranch.delivery_fee).toFixed(2)}`;
+  }
+
+  async function onBranchChange() {
+    const newId = Number(document.getElementById('branchSelect').value);
+    if (cart.length > 0) {
+      if (!confirm('تغيير الفرع سيقوم بتفريغ السلة لأن الأسعار والأصناف تختلف بين الفروع. هل تريد المتابعة؟')) {
+        document.getElementById('branchSelect').value = currentBranch.id;
+        return;
+      }
+      cart = [];
+      renderCartBar();
+    }
+    currentBranch = branches.find(b => b.id === newId);
+    selectedCategory = 'الكل';
+    updateBranchUI();
+    await loadBranchMenu(newId);
+  }
+
+  async function loadBranchMenu(branchId) {
+    document.getElementById('menuList').innerHTML = '<p style="text-align:center;color:#666;">جاري تحميل أصناف الفرع...</p>';
+    const { data, error } = await db
+      .from('branch_menu')
+      .select('id, price, is_available, products(id, name, category, description)')
+      .eq('branch_id', branchId)
+      .eq('is_available', true);
+
+    if (error) {
+      document.getElementById('menuList').innerHTML = '<p>حدث خطأ في تحميل المنيو.</p>';
+      return;
+    }
+
+    branchMenuItems = (data || []).filter(item => item.products);
+    renderCategories();
+    renderMenu();
+  }
+
+  function renderCategories() {
+    const cats = ['الكل', ...new Set(branchMenuItems.map(i => i.products.category))];
+    document.getElementById('categoryList').innerHTML = cats.map(c => `
+      <div class="cat-pill ${c === selectedCategory ? 'active' : ''}" onclick="selectCat('${c}')">${c}</div>
+    `).join('');
+  }
+
+  function selectCat(cat) {
+    selectedCategory = cat;
+    renderCategories();
+    renderMenu();
+  }
+
+  function renderMenu() {
+    const list = document.getElementById('menuList');
+    const filtered = selectedCategory === 'الكل'
+      ? branchMenuItems
+      : branchMenuItems.filter(i => i.products.category === selectedCategory);
+
+    if (filtered.length === 0) {
+      list.innerHTML = '<div class="card" style="text-align:center;color:var(--muted);">لا توجد أصناف مضافة لهذا الفرع بعد. أضف أصنافاً من زر الإدارة ⚙️ فوق.</div>';
+      return;
+    }
+
+    list.innerHTML = filtered.map(item => {
+      const p = item.products;
+      const inCart = cart.find(c => c.product_id === p.id);
+      const qty = inCart ? inCart.qty : 0;
+      return `
+        <div class="item-card">
+          <div class="item-info">
+            <h3>${p.name}</h3>
+            ${p.description ? `<p>${p.description}</p>` : ''}
+            <div class="item-price">$${Number(item.price).toFixed(2)}</div>
+          </div>
+          <div class="qty-controls">
+            ${qty > 0 ? `<button class="btn-qty minus" onclick="updateQty(${p.id}, -1)">-</button><strong>${qty}</strong>` : ''}
+            <button class="btn-qty" onclick="updateQty(${p.id}, 1)">+</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function updateQty(productId, delta) {
+    if (!currentBranch.is_open) {
+      alert('عذراً، هذا الفرع مغلق حالياً.');
+      return;
+    }
+    const menuItem = branchMenuItems.find(i => i.products.id === productId);
+    if (!menuItem) return;
+
+    const idx = cart.findIndex(c => c.product_id === productId);
+    if (idx > -1) {
+      cart[idx].qty += delta;
+      if (cart[idx].qty <= 0) cart.splice(idx, 1);
+    } else if (delta > 0) {
+      cart.push({
+        product_id: productId,
+        name: menuItem.products.name,
+        price: Number(menuItem.price),
+        qty: 1
+      });
+    }
+    renderMenu();
+    renderCartBar();
+  }
+
+  function renderCartBar() {
+    const bar = document.getElementById('cartBar');
+    const totalQty = cart.reduce((s, i) => s + i.qty, 0);
+    const subTotal = cart.reduce((s, i) => s + (i.price * i.qty), 0);
+    if (totalQty === 0) {
+      bar.classList.add('hidden');
+    } else {
+      bar.classList.remove('hidden');
+      document.getElementById('cartCount').textContent = `${totalQty} أصناف (${currentBranch.name})`;
+      document.getElementById('cartTotal').textContent = `$${subTotal.toFixed(2)}`;
+    }
+  }
+
+  function openCart() {
+    document.getElementById('cartModal').style.display = 'block';
+    updateCartSummary();
+  }
+
+  function closeModal(id) {
+    document.getElementById(id).style.display = 'none';
+  }
+
+  function updateCartSummary() {
+    const container = document.getElementById('cartItemsContainer');
+    container.innerHTML = cart.map(item => `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <div><strong>${item.name}</strong> × ${item.qty}</div>
+        <div>$${(item.price * item.qty).toFixed(2)}</div>
+      </div>
+    `).join('');
+
+    const type = document.getElementById('orderType').value;
+    document.getElementById('addressBox').style.display = type === 'delivery' ? 'block' : 'none';
+
+    const subTotal = cart.reduce((s, i) => s + (i.price * i.qty), 0);
+    const delFee = type === 'delivery' ? Number(currentBranch.delivery_fee) : 0;
+    const grandTotal = subTotal + delFee;
+
+    document.getElementById('summaryBox').innerHTML = `
+      <div>الفرع: <strong>${currentBranch.name}</strong></div>
+      <div>المجموع الفرعي: $${subTotal.toFixed(2)}</div>
+      <div>التوصيل: $${delFee.toFixed(2)}</div>
+      <div style="font-size:16px;font-weight:800;color:var(--primary);margin-top:4px;">الإجمالي النهائي: $${grandTotal.toFixed(2)}</div>
+    `;
+  }
+
+  async function submitOrder() {
+    const name = document.getElementById('custName').value.trim();
+    const phone = document.getElementById('custPhone').value.trim();
+    const type = document.getElementById('orderType').value;
+    const address = document.getElementById('custAddress').value.trim();
+    const notes = document.getElementById('custNotes').value.trim();
+
+    if (!name || !phone) return alert('الرجاء إدخال الاسم ورقم الهاتف.');
+    if (type === 'delivery' && !address) return alert('الرجاء إدخال عنوان التوصيل.');
+
+    const subTotal = cart.reduce((s, i) => s + (i.price * i.qty), 0);
+    const delFee = type === 'delivery' ? Number(currentBranch.delivery_fee) : 0;
+    const grandTotal = subTotal + delFee;
+
+    const btn = document.getElementById('submitOrderBtn');
+    btn.disabled = true;
+    btn.textContent = 'جاري إرسال الطلب...';
+
+    const { error } = await db.from('orders').insert([{
+      branch_id: currentBranch.id,
+      customer_name: name,
+      customer_phone: phone,
+      order_type: type,
+      address: type === 'delivery' ? `${address} ${notes ? '('+notes+')' : ''}` : `استلام من الفرع ${notes ? '('+notes+')' : ''}`,
+      items: cart,
+      total_price: grandTotal
+    }]);
+
+    btn.disabled = false;
+    btn.textContent = '✅ تأكيد وإرسال الطلب';
+
+    if (error) return alert('خطأ أثناء حفظ الطلب: ' + error.message);
+
+    // تجهيز رسالة واتساب للفرع
+    const itemsText = cart.map(i => `- ${i.name} (${i.qty}) = $${(i.price * i.qty).toFixed(2)}`).join('\n');
+    const msg = `*طلب جديد - ${currentBranch.name}*\n👤 الاسم: ${name}\n📞 الهاتف: ${phone}\n🚚 النوع: ${type === 'delivery' ? 'توصيل' : 'استلام من الفرع'}\n${type === 'delivery' ? '📍 العنوان: ' + address + '\n' : ''}${notes ? '📝 ملاحظات: ' + notes + '\n' : ''}\n*الطلبات:*\n${itemsText}\n\n💰 *الإجمالي: $${grandTotal.toFixed(2)}*`;
+
+    cart = [];
+    renderMenu();
+    renderCartBar();
+    closeModal('cartModal');
+
+    if (confirm('تم تسجيل طلبك بنجاح! هل تريد إرسال نسخة مباشرة عبر واتساب الفرع؟')) {
+      window.open(`https://wa.me/${currentBranch.whatsapp_number}?text=${encodeURIComponent(msg)}`, '_blank');
+    }
+  }
+
+  // ================= لوحة الإدارة =================
+  function openAdmin() {
+    const pass = prompt('أدخل رمز الإدارة (الافتراضي 1234):');
+    if (pass !== '1234') return alert('رمز خاطئ');
+    document.getElementById('adminModal').style.display = 'block';
+    setupAdminInputs();
+    loadAdminOrders();
+  }
+
+  function switchAdminTab(tabId, btn) {
+    document.querySelectorAll('.admin-section').forEach(s => s.classList.add('hidden'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(tabId).classList.remove('hidden');
+    btn.classList.add('active');
+    if (tabId === 'ordersTab') loadAdminOrders();
+    if (tabId === 'manageMenuTab') loadAdminBranchMenu();
+    if (tabId === 'branchesTab') loadAdminBranches();
+  }
+
+  function setupAdminInputs() {
+    document.getElementById('branchPricesInputs').innerHTML = branches.map(b => `
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+        <span style="flex:1;font-size:13px;">${b.name}</span>
+        <input type="number" step="0.01" id="price_b_${b.id}" placeholder="السعر ($)" style="width:110px;margin:0;">
+      </div>
+    `).join('');
+
+    document.getElementById('adminBranchFilter').innerHTML = branches.map(b => `<option value="${b.id}">${b.name}</option>`).join('');
+  }
+
+  async function createProductWithPrices() {
+    const name = document.getElementById('newProdName').value.trim();
+    const category = document.getElementById('newProdCat').value.trim() || 'عام';
+    const description = document.getElementById('newProdDesc').value.trim();
+    if (!name) return alert('اكتب اسم الصنف');
+
+    const { data: prod, error } = await db.from('products').insert([{ name, category, description }]).select().single();
+    if (error) return alert('خطأ: ' + error.message);
+
+    const menuRows = [];
+    branches.forEach(b => {
+      const val = document.getElementById(`price_b_${b.id}`).value;
+      if (val !== '' && Number(val) >= 0) {
+        menuRows.push({ branch_id: b.id, product_id: prod.id, price: Number(val), is_available: true });
+      }
+    });
+
+    if (menuRows.length > 0) {
+      await db.from('branch_menu').insert(menuRows);
+    }
+
+    alert('تم إضافة الصنف بنجاح!');
+    document.getElementById('newProdName').value = '';
+    document.getElementById('newProdDesc').value = '';
+    branches.forEach(b => document.getElementById(`price_b_${b.id}`).value = '');
+    await loadBranchMenu(currentBranch.id);
+  }
+
+  async function loadAdminBranchMenu() {
+    const bId = Number(document.getElementById('adminBranchFilter').value);
+    const { data } = await db.from('branch_menu').select('id, price, is_available, products(name)').eq('branch_id', bId);
+    const list = document.getElementById('adminBranchMenuList');
+    if (!data || data.length === 0) {
+      list.innerHTML = '<p style="color:#666;">لا يوجد أصناف لهذا الفرع.</p>';
+      return;
+    }
+    list.innerHTML = data.map(row => `
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #eee;gap:6px;">
+        <span style="flex:1;font-size:13px;font-weight:700;">${row.products.name}</span>
+        <input type="number" step="0.01" value="${row.price}" id="edit_p_${row.id}" style="width:75px;margin:0;padding:6px;">
+        <button onclick="saveMenuRow(${row.id}, ${row.is_available})" style="padding:6px 8px;border-radius:6px;border:none;background:#2563eb;color:#fff;font-size:11px;">حفظ</button>
+        <button onclick="toggleMenuAvail(${row.id}, ${!row.is_available})" style="padding:6px 8px;border-radius:6px;border:none;background:${row.is_available ? '#16a34a' : '#dc2626'};color:#fff;font-size:11px;">
+          ${row.is_available ? 'متوفر' : 'موقوف'}
+        </button>
+      </div>
+    `).join('');
+  }
+
+  async function saveMenuRow(id, isAvail) {
+    const newPrice = Number(document.getElementById(`edit_p_${id}`).value);
+    await db.from('branch_menu').update({ price: newPrice }).eq('id', id);
+    alert('تم تحديث السعر');
+    await loadBranchMenu(currentBranch.id);
+  }
+
+  async function toggleMenuAvail(id, newState) {
+    await db.from('branch_menu').update({ is_available: newState }).eq('id', id);
+    loadAdminBranchMenu();
+    await loadBranchMenu(currentBranch.id);
+  }
+
+  async function loadAdminBranches() {
+    document.getElementById('adminBranchesList').innerHTML = branches.map(b => `
+      <div class="card">
+        <label>اسم الفرع</label>
+        <input type="text" id="b_name_${b.id}" value="${b.name}">
+        <div class="row-2">
+          <div>
+            <label>رقم واتساب (مع 961)</label>
+            <input type="text" id="b_wa_${b.id}" value="${b.whatsapp_number}">
+          </div>
+          <div>
+            <label>كلفة التوصيل ($)</label>
+            <input type="number" step="0.01" id="b_fee_${b.id}" value="${b.delivery_fee}">
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <button class="btn-primary" onclick="updateBranchInfo(${b.id}, ${b.is_open})">حفظ التعديلات</button>
+          <button onclick="updateBranchInfo(${b.id}, ${!b.is_open})" style="padding:10px;border-radius:10px;border:none;background:${b.is_open ? '#dc2626' : '#16a34a'};color:#fff;font-weight:700;">
+            ${b.is_open ? 'إغلاق الفرع' : 'فتح الفرع'}
+          </button>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  async function updateBranchInfo(id, isOpenState) {
+    const name = document.getElementById(`b_name_${id}`).value;
+    const whatsapp_number = document.getElementById(`b_wa_${id}`).value;
+    const delivery_fee = Number(document.getElementById(`b_fee_${id}`).value);
+    await db.from('branches').update({ name, whatsapp_number, delivery_fee, is_open: isOpenState }).eq('id', id);
+    alert('تم تحديث بيانات الفرع');
+    await init();
+    loadAdminBranches();
+  }
+
+  async function loadAdminOrders() {
+    const { data } = await db.from('orders').select('*, branches(name)').order('created_at', { ascending: false }).limit(20);
+    const list = document.getElementById('adminOrdersList');
+    if (!data || data.length === 0) {
+      list.innerHTML = '<p style="color:#666;">لا توجد طلبات واردة بعد.</p>';
+      return;
+    }
+    list.innerHTML = data.map(o => `
+      <div class="card" style="font-size:13px;">
+        <div style="display:flex;justify-content:space-between;">
+          <strong>#${o.id} - ${o.customer_name} (${o.customer_phone})</strong>
+          <span class="badge" style="background:#fef3c7;color:#92400e;">${o.branches?.name || ''}</span>
+        </div>
+        <div style="color:#555;margin:4px 0;">${o.address || ''}</div>
+        <div style="background:#f9fafb;padding:6px;border-radius:6px;margin:6px 0;">
+          ${(o.items || []).map(i => `<div>• ${i.name} × ${i.qty} ($${(i.price*i.qty).toFixed(2)})</div>`).join('')}
+        </div>
+        <strong>الإجمالي: $${Number(o.total_price).toFixed(2)}</strong>
+      </div>
+    `).join('');
+  }
+
+  init();
+</script>
+</body>
+</html>
